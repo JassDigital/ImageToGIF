@@ -484,7 +484,12 @@ class AdvancedGifApp:
             draw = ImageDraw.Draw(img)
             size = int(self.text_size.get()) if self.text_size.get().isdigit() else 30
             font = load_font(size)
-            tw, th = draw.textsize(txt, font=font)
+            if hasattr(draw, "textsize"):  # Keep legacy bitmap font support
+                left = top = 0
+                tw, th = draw.textsize(txt, font=font)
+            else:  # Pillow 10+
+                left, top, right, bottom = draw.textbbox((0, 0), txt, font=font)
+                tw, th = right - left, bottom - top
             pos = self.pos_var.get()
             margin = 10
             if pos == "top-left":
@@ -497,6 +502,8 @@ class AdvancedGifApp:
                 xy = (img.size[0] - tw - margin, img.size[1] - th - margin)
             else:
                 xy = ((img.size[0]-tw)//2, (img.size[1]-th)//2)
+            # Align the text bounds, not the font origin.
+            xy = (xy[0] - left, xy[1] - top)
             # draw shadow for readability
             shadow_color = "#000000"
             draw.text((xy[0]+1, xy[1]+1), txt, font=font, fill=shadow_color+( "FF" if isinstance(shadow_color, tuple) else "" ))
